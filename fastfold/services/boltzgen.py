@@ -94,5 +94,5 @@ class BoltzGenService:
         return [self.upload_input(file_path=file_path, parent_id=parent_id) for file_path in file_paths]
 
     @staticmethod
-    def composer_link(workflow_id: str, *, base_url: str = "https://cloud.fastfold.ai") -> str:
+    def composer_link(workflow_id: str, *, base_url: str = "https://fastfold.ai") -> str:
         return f"{base_url.rstrip('/')}/workflow/composer/{workflow_id}"

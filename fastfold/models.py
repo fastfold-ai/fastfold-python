@@ -355,9 +355,9 @@ class JobResults:
     def get_viewer_link(self, base_url: Optional[str] = None) -> str:
         """
         Return a link to open the job in the Fastfold cloud viewer.
-        Default: https://cloud.fastfold.ai/mol/new?from=jobs&job_id=<id>
+        Default: https://fastfold.ai/mol/new?from=jobs&job_id=<id>
         """
-        host = (base_url or "https://cloud.fastfold.ai").rstrip("/")
+        host = (base_url or "https://fastfold.ai").rstrip("/")
         query = urlencode({"from": "jobs", "job_id": self.job.id})
         return f"{host}/mol/new?{query}"
 

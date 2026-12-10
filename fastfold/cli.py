@@ -8,6 +8,7 @@ from typing import Any, Dict, Optional
 
 import yaml
 
+from . import connect
 from .client import Client
 from .errors import AuthenticationError, FastFoldError
 
@@ -27,7 +28,11 @@ def _emit_json(data: Any) -> None:
 
 
 def _add_client_args(parser: argparse.ArgumentParser) -> None:
-    parser.add_argument("--api-key", required=False, help="API Key (overrides FASTFOLD_API_KEY)")
+    parser.add_argument(
+        "--api-key",
+        required=False,
+        help="API key (overrides FASTFOLD_API_KEY and the key saved by `fastfold-cli login`)",
+    )
     parser.add_argument("--base-url", required=False, help="API base URL (default https://api.fastfold.ai)")
     parser.add_argument("--timeout", required=False, type=float, default=30.0, help="HTTP timeout in seconds")
 
@@ -45,6 +50,13 @@ def _add_visibility_flags(parser: argparse.ArgumentParser) -> None:
 def _build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="fastfold-cli", description="Fastfold CLI")
     subparsers = parser.add_subparsers(dest="command", required=True)
+
+    login_parser = subparsers.add_parser("login", help="Approve in the browser and save an API key")
+    connect.add_login_arguments(login_parser)
+    whoami_parser = subparsers.add_parser("whoami", help="Show the account the saved key belongs to")
+    whoami_parser.add_argument("--base-url", required=False, help="API base URL (default https://api.fastfold.ai)")
+    _add_json_flag(whoami_parser)
+    subparsers.add_parser("logout", help="Forget the saved key")
 
     fold_parser = subparsers.add_parser("fold", help="Create a folding job")
     fold_parser.add_argument("--sequence", required=True, help="Protein sequence (single letter amino acids)")
@@ -464,9 +476,11 @@ def _load_mapping_from_args(
 
 
 def _build_client(args: argparse.Namespace) -> Client:
-    api_key = args.api_key or os.getenv("FASTFOLD_API_KEY")
+    api_key = connect.resolve_api_key(args.api_key)
     if not api_key:
-        raise AuthenticationError("FASTFOLD_API_KEY is not set and --api-key was not provided.")
+        raise AuthenticationError(
+            "Not signed in. Run `fastfold-cli login`, or set FASTFOLD_API_KEY, or pass --api-key."
+        )
     return Client(api_key=api_key, base_url=args.base_url, timeout=getattr(args, "timeout", 30.0))
 
 
@@ -917,11 +931,28 @@ def handle_reports(args: argparse.Namespace) -> int:
         return 1
 
 
+def handle_account(args: argparse.Namespace) -> int:
+    try:
+        if args.command == "login":
+            return connect.run_login(args)
+        if args.command == "whoami":
+            return connect.run_whoami(args)
+        return connect.run_logout(args)
+    except connect.ConnectError as error:
+        _print_err(f"Error: {error}")
+        return 1
+    except KeyboardInterrupt:
+        _print_err("\nCancelled.")
+        return 130
+
+
 def main() -> None:
     parser = _build_parser()
     args = parser.parse_args()
 
-    if args.command == "fold":
+    if args.command in ("login", "whoami", "logout"):
+        code = handle_account(args)
+    elif args.command == "fold":
         code = handle_fold(args)
     elif args.command == "jobs":
         code = handle_jobs(args)

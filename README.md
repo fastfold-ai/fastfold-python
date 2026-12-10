@@ -22,13 +22,33 @@ Requires Python 3.8+.
 
 ## Authentication
 
-Set your API key in the environment:
+Sign in from the terminal:
+
+```bash
+fastfold-cli login
+```
+
+It prints a link, you approve in the browser, and an API key is saved to
+`~/.fastfold/credentials.json` (readable by you only). The SDK, the CLI and the Fastfold
+agent skills read it from there.
+
+```bash
+fastfold-cli whoami   # the account and workspace the key belongs to
+fastfold-cli logout   # forget the saved key
+```
+
+You can also set a key yourself. The order is: a key passed to `Client(api_key=...)` or
+`--api-key`, then `FASTFOLD_API_KEY`, then the saved key.
 
 ```bash
 export FASTFOLD_API_KEY="sk-...your-api-key"
 ```
 
-You can also pass an API key when creating the client or via the CLI flag `--api-key`.
+Setting up an agent (Claude Code, Cursor, Codex)? Give it this prompt:
+
+```
+Set up Fastfold for me. Fetch https://fastfold.ai/get-started.md and follow it.
+```
 
 ## SDK Usage
 
