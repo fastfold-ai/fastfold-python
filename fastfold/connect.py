@@ -34,9 +34,7 @@ VERSION = "1.0.0"
 DEFAULT_API_URL = "https://api.fastfold.ai"
 APP_URL = "https://fastfold.ai"
 # How to sign in, as told to the user: this file run on its own, or the SDK command.
-LOGIN_COMMAND = (
-    "curl -fsSL https://fastfold.ai/connect.py | python3 - login" if __name__ == "__main__" else "fastfold-cli login"
-)
+LOGIN_COMMAND = "python3 connect.py login" if __name__ == "__main__" else "fastfold-cli login"
 
 
 # ── Saved credentials ────────────────────────────────────────────────────────
