@@ -3,6 +3,7 @@ from typing import Optional
 from .connect import resolve_api_key, resolve_api_url
 from .errors import AuthenticationError
 from .http import HTTPClient
+from .services.apps import AppsService
 from .services.boltzgen import BoltzGenService
 from .services.evolla import EvollaService
 from .services.fold import FoldService
@@ -28,6 +29,7 @@ class Client:
         self._http = HTTPClient(base_url=resolved_base_url, api_key=resolved_api_key, timeout=timeout)
 
         # Services
+        self.apps = AppsService(self._http)
         self.fold = FoldService(self._http)
         self.jobs = JobsService(self._http)
         self.workflows = WorkflowsService(self._http)

@@ -405,6 +405,42 @@ def _build_parser() -> argparse.ArgumentParser:
     boltzgen_build.add_argument("--output", required=True, help="Output file path.")
     _add_client_args(boltzgen_build)
 
+    apps_parser = subparsers.add_parser("apps", help="Run any Fastfold app by its key")
+    apps_subparsers = apps_parser.add_subparsers(dest="apps_command", required=True)
+
+    apps_list = apps_subparsers.add_parser("list", help="List the apps this account can run")
+    apps_list.add_argument("--query", help="Text to search app names and descriptions for.")
+    apps_list.add_argument("--category", help="An exact category, for example 'Protein Folding'.")
+    apps_list.add_argument("--all", action="store_true", help="Include apps this account has no access to yet.")
+    _add_client_args(apps_list)
+    _add_json_flag(apps_list)
+
+    apps_guide = apps_subparsers.add_parser("guide", help="Show how to run one app: input schema and examples")
+    apps_guide.add_argument("app_key", help="App key, for example boltz-2 or admet.")
+    _add_client_args(apps_guide)
+
+    apps_run = apps_subparsers.add_parser("run", help="Start a run of an app. Spends credits.")
+    apps_run.add_argument("app_key", help="App key, for example boltz-2 or admet.")
+    apps_run.add_argument("--input", help="Inline JSON or YAML input object.")
+    apps_run.add_argument("--input-file", help="Input file path (JSON or YAML) or '-' for stdin.")
+    apps_run.add_argument("--format", choices=["auto", "json", "yaml"], default="auto", help="Input format.")
+    apps_run.add_argument("--name", help="A short name for the run, shown in the dashboard.")
+    apps_run.add_argument("--wait", action="store_true", help="Wait for the run to finish and print its results.")
+    apps_run.add_argument("--poll-interval", type=float, default=5.0, help="Seconds between status checks.")
+    apps_run.add_argument("--wait-timeout", type=float, default=None, help="Give up waiting after this many seconds.")
+    _add_client_args(apps_run)
+    _add_json_flag(apps_run)
+
+    apps_wait = apps_subparsers.add_parser("wait", help="Wait for a run to finish")
+    apps_wait.add_argument("run_id", help="Run id from `apps run`, for example workflow:<id> or job:<id>.")
+    apps_wait.add_argument("--poll-interval", type=float, default=5.0, help="Seconds between status checks.")
+    apps_wait.add_argument("--wait-timeout", type=float, default=None, help="Give up waiting after this many seconds.")
+    _add_client_args(apps_wait)
+
+    apps_results = apps_subparsers.add_parser("results", help="Print the results of a run as JSON")
+    apps_results.add_argument("run_id", help="Run id from `apps run`, for example workflow:<id> or job:<id>.")
+    _add_client_args(apps_results)
+
     reports_parser = subparsers.add_parser("reports", help="Reporting helpers")
     reports_subparsers = reports_parser.add_subparsers(dest="reports_command", required=True)
 
@@ -905,6 +941,49 @@ def handle_workflows(args: argparse.Namespace) -> int:
         return 1
 
 
+def handle_apps(args: argparse.Namespace) -> int:
+    try:
+        client = _build_client(args)
+        command = args.apps_command
+        if command == "list":
+            apps = client.apps.list(query=args.query, category=args.category, enabled_only=not args.all)
+            if args.json:
+                _emit_json(apps)
+            else:
+                for app in apps:
+                    access = "" if app.get("has_access") else "  (no access yet)"
+                    print(f"{str(app.get('app_key')):<16} {str(app.get('category') or ''):<22} {app.get('name')}{access}")
+        elif command == "guide":
+            _emit_json(client.apps.guide(args.app_key))
+        elif command == "run":
+            payload = _load_mapping_from_args(args.input, args.input_file, format=args.format, label="app input")
+            run = client.apps.run(args.app_key, payload, name=args.name)
+            if not args.wait:
+                _emit_json(
+                    {"run_id": run.run_id, "status": run.status, "dashboard_url": run.dashboard_url}
+                ) if args.json else print(run.run_id)
+                return 0
+            _print_err(f"Started {run.run_id}. Results page: {run.dashboard_url}")
+            client.apps.wait(run, poll_interval=args.poll_interval, timeout=args.wait_timeout, log=False)
+            _emit_json(client.apps.results(run))
+        elif command == "wait":
+            print(client.apps.wait(args.run_id, poll_interval=args.poll_interval, timeout=args.wait_timeout, log=False))
+        elif command == "results":
+            _emit_json(client.apps.results(args.run_id))
+        else:
+            raise ValueError(f"Unsupported apps command: {command}")
+        return 0
+    except AuthenticationError as e:
+        _print_err(f"Authentication failed: {e}")
+        return 2
+    except FastFoldError as e:
+        _print_err(f"Request failed: {e}")
+        return 1
+    except Exception as e:
+        _print_err(f"Unexpected error: {e}")
+        return 1
+
+
 def handle_reports(args: argparse.Namespace) -> int:
     try:
         client = _build_client(args)
@@ -960,6 +1039,8 @@ def main() -> None:
         code = handle_library(args)
     elif args.command == "workflows":
         code = handle_workflows(args)
+    elif args.command == "apps":
+        code = handle_apps(args)
     elif args.command == "reports":
         code = handle_reports(args)
     else:

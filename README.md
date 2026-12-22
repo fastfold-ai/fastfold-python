@@ -54,6 +54,7 @@ Set up Fastfold for me. Fetch https://fastfold.ai/get-started.md and follow it.
 
 The SDK exposes both typed helpers and capability-oriented services:
 
+- `client.apps` to run any app by its key: list apps, read an app's guide, run it, wait, and read the results
 - `client.fold` for the simplest fold-job flow
 - `client.jobs` for raw payloads, YAML submission, polling, and rendering helpers
 - `client.workflows` for generic workflow create/get/status/task-results/execute/YAML APIs
@@ -70,6 +71,40 @@ For end-to-end walkthroughs, downloadable input files, and additional variants, 
 - [BoltzGen](https://docs.fastfold.ai/sdk/boltzgen)
 - [CLI](https://docs.fastfold.ai/sdk/cli)
 - [SDK overview](https://docs.fastfold.ai/sdk)
+
+### Any app by its key
+
+`client.apps` reads each app's guide from the API, so every app on the platform works
+without a helper of its own. The app keys and their inputs are listed at
+[docs.fastfold.ai/apps](https://docs.fastfold.ai/apps).
+
+```python
+from fastfold import Client
+
+client = Client()
+
+for app in client.apps.list():
+    print(app["app_key"], "-", app["name"])
+
+guide = client.apps.guide("admet")["guide"]
+print(guide["input_schema"])      # the fields the app takes
+print(guide["examples"][0])       # a worked example
+
+run = client.apps.run(
+    "admet",
+    {"smiles": ["CC(=O)Oc1ccccc1C(=O)O"], "names": ["Aspirin"]},
+    name="Aspirin ADMET",
+)
+print(run.run_id, run.dashboard_url)
+
+client.apps.wait(run)
+results = client.apps.results(run)
+print(results["tasks"][0]["result"]["rows"][0])
+```
+
+A fold model is run the same way, for example
+`client.apps.run("boltz-2", {"sequences": [{"proteinChain": {"sequence": "MALW...", "chain_id": "A"}}]})`.
+Running an app spends credits from the workspace.
 
 ### Fold job
 
@@ -225,6 +260,11 @@ The CLI keeps `fastfold-cli fold` working, but it now also exposes resource-orie
 For the complete command matrix, see [CLI](https://docs.fastfold.ai/sdk/cli).
 
 ```bash
+# Any app by its key
+fastfold-cli apps list
+fastfold-cli apps guide admet
+fastfold-cli apps run admet --input '{"smiles": ["CC(=O)Oc1ccccc1C(=O)O"]}' --wait
+
 # Fold job
 fastfold-cli fold --sequence "LLGDFFRKSKEKIGKEFKRIVQRIKDFLRNLVPRTES" --model boltz-2
 
